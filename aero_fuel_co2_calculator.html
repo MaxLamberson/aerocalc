@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Aerodynamic Fuel & CO₂ Savings Calculator</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 1100px;
+      margin: 30px auto;
+      padding: 0 20px;
+      line-height: 1.45;
+      color: #1f2937;
+      background: #f8fafc;
+    }
+
+    h1, h2 {
+      color: #111827;
+    }
+
+    .card {
+      background: white;
+      border: 1px solid #e5e7eb;
+      border-radius: 14px;
+      padding: 20px;
+      margin: 18px 0;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.04);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    label {
+      font-weight: 600;
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 15px;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+
+    button {
+      background: #111827;
+      color: white;
+      border: none;
+      padding: 11px 18px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 15px;
+      margin-top: 14px;
+    }
+
+    button:hover {
+      background: #374151;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      background: white;
+    }
+
+    th, td {
+      border-bottom: 1px solid #e5e7eb;
+      padding: 10px;
+      text-align: right;
+    }
+
+    th:first-child, td:first-child {
+      text-align: left;
+    }
+
+    th {
+      background: #f1f5f9;
+    }
+
+    .positive {
+      color: #047857;
+      font-weight: 700;
+    }
+
+    .negative {
+      color: #b91c1c;
+      font-weight: 700;
+    }
+
+    .equation {
+      font-family: "Courier New", monospace;
+      background: #f1f5f9;
+      padding: 10px;
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+
+    .small {
+      font-size: 13px;
+      color: #475569;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Aerodynamic Fuel & CO₂ Savings Calculator</h1>
+
+  <p>
+    This calculator compares a baseline consumer car to a more aerodynamic version.
+    It estimates drag force, aerodynamic power, fuel used to overcome aerodynamic drag,
+    yearly fuel cost, and CO₂ emissions.
+  </p>
+
+  <div class="card">
+    <h2>Vehicle & Driving Inputs</h2>
+
+    <div class="grid">
+      <div>
+        <label for="cdBase">Baseline drag coefficient, Cd</label>
+        <input id="cdBase" type="number" step="0.001" value="0.34">
+        <div class="hint">Example SUV/crossover: ~0.30–0.40</div>
+      </div>
+
+      <div>
+        <label for="cdMod">Modified drag coefficient, Cd</label>
+        <input id="cdMod" type="number" step="0.001" value="0.29">
+        <div class="hint">Lower Cd = more aerodynamic</div>
+      </div>
+
+      <div>
+        <label for="area">Frontal area, A (m²)</label>
+        <input id="area" type="number" step="0.01" value="2.70">
+        <div class="hint">Sedan ~2.2, SUV ~2.7, pickup ~3.0+</div>
+      </div>
+
+      <div>
+        <label for="speed">Highway speed (mph)</label>
+        <input id="speed" type="number" step="1" value="70">
+        <div class="hint">Aero effect grows strongly with speed</div>
+      </div>
+
+      <div>
+        <label for="annualMiles">Annual mileage (miles/year)</label>
+        <input id="annualMiles" type="number" step="100" value="12000">
+      </div>
+
+      <div>
+        <label for="highwayPercent">Highway driving (%)</label>
+        <input id="highwayPercent" type="number" step="1" value="60">
+        <div class="hint">Only highway miles are counted for this first model</div>
+      </div>
+
+      <div>
+        <label for="fuelPrice">Fuel price ($/gallon)</label>
+        <input id="fuelPrice" type="number" step="0.01" value="4.50">
+      </div>
+
+      <div>
+        <label for="efficiency">Engine/drivetrain efficiency (%)</label>
+        <input id="efficiency" type="number" step="1" value="25">
+        <div class="hint">Gasoline highway approximation: 20–30%</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Constants</h2>
+
+    <div class="grid">
+      <div>
+        <label for="airDensity">Air density, ρ (kg/m³)</label>
+        <input id="airDensity" type="number" step="0.001" value="1.225">
+      </div>
+
+      <div>
+        <label for="gasEnergy">Gasoline energy (kWh/gallon)</label>
+        <input id="gasEnergy" type="number" step="0.1" value="33.7">
+      </div>
+
+      <div>
+        <label for="co2PerGallon">CO₂ factor (kg/gallon gasoline)</label>
+        <input id="co2PerGallon" type="number" step="0.001" value="8.887">
+      </div>
+    </div>
+
+    <button onclick="calculate()">Calculate</button>
+  </div>
+
+  <div class="card">
+    <h2>Results</h2>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Output</th>
+          <th>Baseline car</th>
+          <th>Modified aero car</th>
+          <th>Savings / Reduction</th>
+        </tr>
+      </thead>
+
+      <tbody id="resultsBody">
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Equations Used</h2>
+
+    <div class="equation">
+      Drag force: Fd = 0.5 × ρ × Cd × A × v²<br>
+      Aerodynamic power: P = Fd × v<br>
+      Highway miles modeled: annual miles × highway fraction<br>
+      Wheel energy from drag: P × driving time<br>
+      Fuel energy required: wheel energy / efficiency<br>
+      Gallons used from drag: fuel energy / 33.7 kWh per gallon<br>
+      CO₂: gallons × 8.887 kg CO₂ per gallon
+    </div>
+
+    <p class="small">
+      Important limitation: this first model isolates aerodynamic drag during highway driving.
+      It does not yet model city acceleration, rolling resistance, hills, engine maps,
+      regenerative braking, accessory loads, wind, or EPA drive cycles. That is okay for a
+      first research calculator, but those limitations should be stated in the paper.
+    </p>
+  </div>
+
+  <script>
+    function fmt(x, digits = 2) {
+      if (!isFinite(x)) return "—";
+
+      return x.toLocaleString(undefined, {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits
+      });
+    }
+
+    function calculateCar(
+      cd,
+      area,
+      speedMps,
+      annualMiles,
+      highwayFraction,
+      fuelPrice,
+      efficiency,
+      rho,
+      gasEnergyKWhGal,
+      co2KgGal
+    ) {
+      // Drag force in newtons
+      const dragForce = 0.5 * rho * cd * area * speedMps * speedMps;
+
+      // Aerodynamic power in watts
+      const aeroPowerW = dragForce * speedMps;
+
+      // Convert watts to kilowatts
+      const aeroPowerKW = aeroPowerW / 1000;
+
+      // Only highway miles are modeled in this first version
+      const highwayMiles = annualMiles * highwayFraction;
+
+      // Convert miles to meters
+      const highwayMeters = highwayMiles * 1609.344;
+
+      // Driving time in seconds
+      const drivingTimeSeconds = highwayMeters / speedMps;
+
+      // Wheel energy used to overcome aerodynamic drag
+      const wheelEnergyKWh = (aeroPowerW * drivingTimeSeconds) / 3.6e6;
+
+      // Fuel energy required, accounting for engine/drivetrain efficiency
+      const fuelEnergyKWh = wheelEnergyKWh / efficiency;
+
+      // Convert energy to gallons of gasoline
+      const gallons = fuelEnergyKWh / gasEnergyKWhGal;
+
+      // Fuel cost
+      const cost = gallons * fuelPrice;
+
+      // CO₂ emissions
+      const co2 = gallons * co2KgGal;
+
+      return {
+        dragForce,
+        aeroPowerKW,
+        highwayMiles,
+        wheelEnergyKWh,
+        fuelEnergyKWh,
+        gallons,
+        cost,
+        co2
+      };
+    }
+
+    function calculate() {
+      const cdBase = parseFloat(document.getElementById("cdBase").value);
+      const cdMod = parseFloat(document.getElementById("cdMod").value);
+      const area = parseFloat(document.getElementById("area").value);
+      const speedMph = parseFloat(document.getElementById("speed").value);
+      const annualMiles = parseFloat(document.getElementById("annualMiles").value);
+      const highwayPercent = parseFloat(document.getElementById("highwayPercent").value);
+      const fuelPrice = parseFloat(document.getElementById("fuelPrice").value);
+      const efficiencyPercent = parseFloat(document.getElementById("efficiency").value);
+      const rho = parseFloat(document.getElementById("airDensity").value);
+      const gasEnergy = parseFloat(document.getElementById("gasEnergy").value);
+      const co2PerGallon = parseFloat(document.getElementById("co2PerGallon").value);
+
+      // Convert mph to meters per second
+      const speedMps = speedMph * 0.44704;
+
+      // Convert percentages to decimals
+      const highwayFraction = highwayPercent / 100;
+      const efficiency = efficiencyPercent / 100;
+
+      const base = calculateCar(
+        cdBase,
+        area,
+        speedMps,
+        annualMiles,
+        highwayFraction,
+        fuelPrice,
+        efficiency,
+        rho,
+        gasEnergy,
+        co2PerGallon
+      );
+
+      const mod = calculateCar(
+        cdMod,
+        area,
+        speedMps,
+        annualMiles,
+        highwayFraction,
+        fuelPrice,
+        efficiency,
+        rho,
+        gasEnergy,
+        co2PerGallon
+      );
+
+      function reductionPct(baseline, modified) {
+        if (baseline === 0) return 0;
+        return ((baseline - modified) / baseline) * 100;
+      }
+
+      const rows = [
+        [
+          "Drag force at highway speed (N)",
+          base.dragForce,
+          mod.dragForce,
+          base.dragForce - mod.dragForce,
+          "N"
+        ],
+        [
+          "Aerodynamic power at highway speed (kW)",
+          base.aeroPowerKW,
+          mod.aeroPowerKW,
+          base.aeroPowerKW - mod.aeroPowerKW,
+          "kW"
+        ],
+        [
+          "Highway miles modeled (mi/year)",
+          base.highwayMiles,
+          mod.highwayMiles,
+          base.highwayMiles - mod.highwayMiles,
+          "mi"
+        ],
+        [
+          "Wheel energy used against drag (kWh/year)",
+          base.wheelEnergyKWh,
+          mod.wheelEnergyKWh,
+          base.wheelEnergyKWh - mod.wheelEnergyKWh,
+          "kWh"
+        ],
+        [
+          "Fuel energy used against drag (kWh/year)",
+          base.fuelEnergyKWh,
+          mod.fuelEnergyKWh,
+          base.fuelEnergyKWh - mod.fuelEnergyKWh,
+          "kWh"
+        ],
+        [
+          "Fuel used because of aero drag (gal/year)",
+          base.gallons,
+          mod.gallons,
+          base.gallons - mod.gallons,
+          "gal"
+        ],
+        [
+          "Fuel cost caused by aero drag ($/year)",
+          base.cost,
+          mod.cost,
+          base.cost - mod.cost,
+          "$"
+        ],
+        [
+          "CO₂ caused by aero drag (kg/year)",
+          base.co2,
+          mod.co2,
+          base.co2 - mod.co2,
+          "kg"
+        ]
+      ];
+
+      const tbody = document.getElementById("resultsBody");
+      tbody.innerHTML = "";
+
+      rows.forEach(row => {
+        const [name, baselineValue, modifiedValue, savingsValue, unit] = row;
+
+        let savingsText = fmt(savingsValue);
+
+        if (name !== "Highway miles modeled (mi/year)") {
+          savingsText += " (" + fmt(reductionPct(baselineValue, modifiedValue), 1) + "%)";
+        }
+
+        const tr = document.createElement("tr");
+
+        tr.innerHTML = `
+          <td>${name}</td>
+          <td>${unit === "$" ? "$" : ""}${fmt(baselineValue)}${unit !== "$" ? " " + unit : ""}</td>
+          <td>${unit === "$" ? "$" : ""}${fmt(modifiedValue)}${unit !== "$" ? " " + unit : ""}</td>
+          <td class="${savingsValue >= 0 ? "positive" : "negative"}">
+            ${unit === "$" ? "$" : ""}${savingsText}${unit !== "$" ? " " + unit : ""}
+          </td>
+        `;
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Automatically calculate once when the page loads
+    calculate();
+  </script>
+</body>
+</html>
